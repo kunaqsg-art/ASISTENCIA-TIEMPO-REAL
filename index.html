@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2457d6">
+<title>Control de asistencia</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%235b45e0'/%3E%3Ccircle cx='16' cy='16' r='11' fill='white'/%3E%3Cpath d='M16 9v7l5 3' stroke='%23172033' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+// Tema día/noche: lo que eligió la persona o, si no eligió, el de su equipo.
+let tema; try { tema = localStorage.getItem("tema"); } catch {}
+document.documentElement.dataset.theme = tema || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+<style>
+:root{--bg:#f3f5fb;--card:#fff;--text:#172033;--muted:#687386;--line:#e2e7ef;--primary:#2457d6;--soft:#eaf0ff;--ok:#16834a;--bad:#c83d48;--warn:#a96800;--shadow:0 12px 35px rgba(25,42,75,.09)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 14px 50px}
+.wrap{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;padding:18px 0}
+.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#2457d6,#7a4ee8);color:#fff;display:grid;place-items:center;font-size:22px}
+header h1{font-size:19px;margin:0;flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow);margin-bottom:14px}
+h2{font-size:18px;margin:0 0 12px}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 5px}
+input,select,textarea{width:100%;min-width:0;min-height:48px;padding:10px 13px;border:1px solid #cfd7e4;border-radius:12px;background:#fff;color:var(--text);font:inherit}
+textarea{min-height:84px;resize:vertical}
+:focus-visible{outline:3px solid rgba(36,87,214,.35);outline-offset:1px}
+button{font:inherit;font-weight:700;border:0;border-radius:13px;min-height:48px;padding:10px 16px;cursor:pointer;background:var(--soft);color:var(--primary);transition:transform .15s,filter .15s}
+button:hover{filter:brightness(.96)} button:active{transform:scale(.97)} button:disabled{opacity:.55;cursor:wait}
+.primary{background:var(--primary);color:#fff} .ok{background:var(--ok);color:#fff} .bad{background:var(--bad);color:#fff}
+.full{width:100%;margin-top:14px}
+.small{min-height:36px;padding:5px 11px;font-size:13px}
+.roles{display:grid;gap:14px;margin-top:10px}
+.role{display:flex;gap:16px;align-items:center;text-align:left;padding:24px;background:#fff;color:var(--text);border:2px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.role:hover{border-color:var(--primary);transform:translateY(-2px)}
+.role .ico{font-size:38px} .role b{display:block;font-size:20px} .role span span{color:var(--muted);font-weight:400;font-size:14px}
+.clock{text-align:center;font-size:44px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.date{text-align:center;color:var(--muted)}
+.date::first-letter{text-transform:uppercase}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:#e9edf5;border-radius:15px;padding:5px;margin:12px 0}
+.seg button{background:transparent;color:var(--muted);min-height:44px;padding:6px}
+.seg button.on{background:#fff;color:var(--primary);box-shadow:0 3px 10px rgba(25,42,75,.12)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.big button{min-height:112px;font-size:18px} .big i{display:block;font-style:normal;font-size:32px}
+.today{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.stat{background:#f6f8fc;border-radius:13px;padding:10px;text-align:center;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:21px;color:var(--text)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.item{border:1px solid var(--line);border-radius:15px;padding:13px;margin-top:10px;background:#fff}
+.item .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.item small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.item .acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.tag{font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;background:var(--soft);color:var(--primary);text-transform:capitalize}
+.tag.entrada,.tag.aprobada{background:#e5f5ec;color:var(--ok)} .tag.salida,.tag.rechazada{background:#fdebed;color:var(--bad)} .tag.pendiente{background:#fff3da;color:var(--warn)}
+.empty{text-align:center;color:var(--muted);padding:22px 8px}
+.demo{background:#fff3da;color:#754900;border-radius:13px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(92vw,440px);padding:14px 16px;border-radius:14px;color:#fff;background:var(--text);box-shadow:var(--shadow);text-align:center;z-index:5}
+#toast.ok{background:var(--ok)} #toast.error{background:var(--bad)}
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,440px);box-shadow:0 20px 70px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(23,32,51,.5)}
+.note{color:var(--muted);font-size:12px;text-align:center;margin-top:12px}
+a{color:var(--primary);font-weight:700}
+
+body{background:radial-gradient(900px 420px at 0% 0%,#dfe7ff,transparent),radial-gradient(700px 400px at 100% 10%,#f1e4ff,transparent),var(--bg);min-height:100vh}
+body.panel .wrap{max-width:1040px}
+.logo{box-shadow:0 8px 20px rgba(80,70,220,.3)}
+.card{border:0;border-radius:24px;animation:in .3s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.pill{font-size:12px;font-weight:800;border-radius:99px;padding:6px 11px;background:#fff;box-shadow:var(--shadow);white-space:nowrap}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.error{color:var(--bad)}
+.welcome{text-align:center;padding:12px 0 4px} .welcome b{display:block;font-size:30px;line-height:1.2} .welcome span{color:var(--muted)}
+.role{border:0;color:#fff;min-height:132px}
+#goColab{background:linear-gradient(135deg,#2457d6,#18a0c9)} #goOrg{background:linear-gradient(135deg,#5b2bd1,#c23f97)}
+.role:hover{filter:brightness(1.06)} .role span span{color:#ffffffd9}
+.role .ico{background:#ffffff2e;border-radius:18px;padding:8px 14px}
+.hero{background:linear-gradient(135deg,#2457d6,#7a4ee8);color:#fff}
+.hero .date{color:#ffffffd9} .hero .clock{font-size:56px}
+.hero label{color:#fff} .hero input{border:0;font-size:18px;font-weight:700}
+.who{display:flex;align-items:center;gap:12px;margin-top:12px;min-height:46px;font-weight:700}
+.avatar{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;border:2px solid #ffffffb0}
+.seg{background:#e4e9f4}
+.big button{border-radius:22px;box-shadow:0 12px 24px rgba(20,40,70,.18)}
+.big .ok{background:linear-gradient(140deg,#1fa862,#0f6f3c)} .big .bad{background:linear-gradient(140deg,#e45560,#a82a38)}
+.big button:hover{transform:translateY(-2px)}
+.item{display:flex;gap:12px;animation:in .3s ease;box-shadow:0 4px 14px rgba(25,42,75,.05)}
+.item .body{flex:1;min-width:0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;margin-top:10px}
+.list .item{margin:0} .list .empty{grid-column:1/-1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.stats .stat{color:#fff;border-radius:20px;padding:16px;font-weight:700;font-size:13px;box-shadow:var(--shadow)}
+.stats .stat b{color:#fff;font-size:34px}
+.s1{background:linear-gradient(135deg,#1fa862,#0f6f3c)} .s2{background:linear-gradient(135deg,#2457d6,#18a0c9)} .s3{background:linear-gradient(135deg,#7a4ee8,#5b2bd1)} .s4{background:linear-gradient(135deg,#e09212,#a96800)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:420px){header{gap:8px}header h1{font-size:15px}.logo{width:36px;height:36px;font-size:18px}}
+.logo{background:none;border-radius:50%;flex:none}
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1322;--card:#171e31;--text:#e9edf7;--muted:#9ba6bd;--line:#2b3550;--primary:#8fb0ff;--soft:#222d4a;--ok:#4cc98a;--bad:#ff7d87;--warn:#f1b449;--shadow:0 12px 35px rgba(0,0,0,.4)}
+[data-theme=dark] body{background:radial-gradient(900px 420px at 0% 0%,#1b2650,transparent),radial-gradient(700px 400px at 100% 10%,#2c1c4a,transparent),var(--bg)}
+[data-theme=dark] :is(input,select,textarea){background:#101729;border-color:var(--line);color:var(--text)}
+[data-theme=dark] :is(.item,.pill,dialog){background:var(--card);color:var(--text)}
+[data-theme=dark] .seg{background:#0b101d}
+[data-theme=dark] .seg button.on{background:var(--soft)}
+[data-theme=dark] .stats .stat{color:#fff}
+[data-theme=dark] .today .stat{background:#101729}
+[data-theme=dark] .demo{background:#3a2c0b;color:#ffd98a}
+[data-theme=dark] :is(.tag.entrada,.tag.aprobada){background:#12392a}
+[data-theme=dark] :is(.tag.salida,.tag.rechazada){background:#43202a}
+[data-theme=dark] .tag.pendiente{background:#40300d}
+[data-theme=dark] .primary{background:#2f63e0;color:#fff}
+[data-theme=dark] .big .ok{background:linear-gradient(140deg,#1b8f55,#0d5c34);color:#fff}
+[data-theme=dark] .big .bad{background:linear-gradient(140deg,#c9444f,#8c2431);color:#fff}
+[data-theme=dark] :is(button.bad.full,#toast.error){background:#b33843;color:#fff}
+[data-theme=dark] :is(#toast){background:#2b3550}
+[data-theme=dark] #toast.ok{background:#16834a}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" fill="url(#g)"/>
+      <circle cx="24" cy="24" r="17" fill="#fff"/>
+      <path d="M24 9.5v3M24 35.5v3M9.5 24h3M35.5 24h3" stroke="#9aa5ba" stroke-width="2" stroke-linecap="round"/>
+      <line id="hHour" x1="24" y1="24" x2="24" y2="15" stroke="#172033" stroke-width="3.2" stroke-linecap="round"/>
+      <line id="hMin" x1="24" y1="24" x2="24" y2="11" stroke="#2457d6" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="2.4" fill="#e45560"/>
+      <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#2457d6"/><stop offset="1" stop-color="#7a4ee8"/></linearGradient></defs>
+    </svg>
+    <h1>Asistencia</h1>
+    <span id="cloud" class="pill">☁️ Conectando…</span>
+    <button id="theme" class="small" title="Cambiar entre día y noche" aria-label="Cambiar entre día y noche">🌙</button>
+    <button id="back" class="small" hidden>← Salir</button>
+  </header>
+  <div id="demo" class="demo" hidden>Modo demostración: los datos se guardan solo en este navegador. Todavía no hay nube: en organizador entra con cualquier contraseña.</div>
+
+  <main id="home" class="roles">
+    <div class="welcome"><b>¡Hola! 👋</b><span>¿Cómo vas a ingresar hoy?</span></div>
+    <button class="role" id="goColab"><span class="ico">🙋</span><span><b>Colaborador</b><span>Marcar entrada, salida y justificar</span></span></button>
+    <button class="role" id="goOrg"><span class="ico">🗂️</span><span><b>Organizador</b><span>Revisar, editar y descargar (con contraseña)</span></span></button>
+  </main>
+
+  <!-- COLABORADOR -->
+  <main id="colab" hidden>
+    <section class="card hero">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+      <label for="worker">¿Quién eres? Escribe tu nombre y apellido</label>
+      <input id="worker" maxlength="60" autocomplete="name" placeholder="Ej.: Ana Torres">
+      <div class="who"><span class="avatar" id="avatar">🙂</span><span id="hello">Escribe tu nombre para empezar</span></div>
+    </section>
+    <nav class="seg" data-tabs="c"><button class="on" data-tab="cMark">Marcar</button><button data-tab="cJust">Justificar</button><button data-tab="cHist">Mi historial</button></nav>
+
+    <section class="card" id="cMark">
+      <div class="seg" id="mode"><button class="on" data-v="presencial">🏢 Presencial</button><button data-v="remoto">🏠 Remoto</button></div>
+      <label for="declared">Hora de llegada o salida (solo si fue distinta a la actual)</label>
+      <input type="time" id="declared">
+      <label for="note">Comentario (opcional)</label>
+      <input id="note" maxlength="300" placeholder="Ej.: reunión con cliente">
+      <div class="big">
+        <button class="ok" data-mark="entrada"><i>➜</i>Marcar entrada</button>
+        <button class="bad" data-mark="salida"><i>⇦</i>Marcar salida</button>
+      </div>
+      <div class="today"><div class="stat">Entrada de hoy<b id="tIn">—</b></div><div class="stat">Salida de hoy<b id="tOut">—</b></div></div>
+      <p class="note">📍 Tu ubicación se toma solo al pulsar un botón de marcar.</p>
+    </section>
+
+    <form class="card" id="cJust" hidden>
+      <h2>Justificar</h2>
+      <div class="row2">
+        <div><label for="jDate">Fecha</label><input type="date" id="jDate" required></div>
+        <div><label for="jType">Motivo</label><select id="jType"><option>Tardanza</option><option>Falta</option><option>Salida temprana</option><option>Permiso</option><option>Olvidé marcar</option><option>Otro</option></select></div>
+      </div>
+      <label for="jText">Explica qué pasó</label>
+      <textarea id="jText" maxlength="500" required></textarea>
+      <button class="primary full">Enviar justificación</button>
+    </form>
+
+    <section class="card" id="cHist" hidden><h2>Este mes en este equipo</h2><div id="history"></div></section>
+  </main>
+
+  <!-- ORGANIZADOR -->
+  <form id="login" class="card" hidden>
+    <h2>🔒 Acceso de organizador</h2>
+    <label for="pass">Contraseña</label>
+    <input type="password" id="pass" autocomplete="current-password" required>
+    <button class="primary full">Entrar</button>
+  </form>
+
+  <main id="org" hidden>
+    <div class="stats">
+      <div class="stat s1">Presentes ahora<b id="nHere">0</b></div>
+      <div class="stat s2">Entradas hoy<b id="nIn">0</b></div>
+      <div class="stat s3">En remoto hoy<b id="nRemote">0</b></div>
+      <div class="stat s4">Justificaciones pendientes<b id="nPend">0</b></div>
+    </div>
+    <section class="card">
+      <div class="row2">
+        <div><label for="from">Desde</label><input type="date" id="from"></div>
+        <div><label for="to">Hasta</label><input type="date" id="to"></div>
+      </div>
+      <label for="who">Trabajador</label><select id="who"></select>
+      <div class="row2"><button id="load" class="primary full">🔄 Ver estas fechas</button><button id="pdf" class="full">⬇ Descargar PDF</button></div>
+      <p class="note"><b id="nMarks">0</b> marcaciones en pantalla · <span id="updated">sin datos</span></p>
+    </section>
+    <nav class="seg" data-tabs="o"><button class="on" data-tab="oMarks">Asistencias</button><button data-tab="oJust">Justificaciones</button></nav>
+    <section class="card" id="oMarks"><div id="marks" class="list"></div><button id="wipe" class="bad full">🗑 Borrar todo lo mostrado</button></section>
+    <section class="card" id="oJust" hidden><button id="addJust" class="primary" style="width:100%">+ Justificar por un trabajador</button><div id="justs" class="list"></div></section>
+    <section class="card">
+      <h2>🧹 Liberar espacio</h2>
+      <label for="month">Borrar todos los registros de un mes</label>
+      <input type="month" id="month" placeholder="AAAA-MM">
+      <button id="wipeMonth" class="bad full">🗑 Borrar ese mes</button>
+      <p class="note">Borra asistencias y justificaciones de todos. Antes puedes guardar un PDF de respaldo.</p>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg"><form method="dialog"><h2 id="dTitle"></h2><div id="dBody"></div><div class="row2"><button value="no" class="full" formnovalidate>Cancelar</button><button value="yes" class="primary full" id="dOk">Guardar</button></div></form></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script type="module">
+// ───── 1. EDITA ESTO ─────
+// Debe ser igual al correo de database.rules.json. La contraseña se crea en Firebase, no aquí.
+const CORREO_ORGANIZADOR = "organizador@asistencia.app";
+const firebaseConfig = {
+  apiKey: "AIzaSyCicvGAWYh03xzsK54Z-PijcOIL_ty0pyg",
+  authDomain: "asistenciafinal-8cc36.firebaseapp.com",
+  // Debe coincidir con la dirección que muestra tu Realtime Database.
+  databaseURL: "https://asistenciafinal-8cc36-default-rtdb.firebaseio.com",
+  projectId: "asistenciafinal-8cc36",
+  storageBucket: "asistenciafinal-8cc36.firebasestorage.app",
+  messagingSenderId: "332283176166",
+  appId: "1:332283176166:web:bb3696ef96bca79cdf8727"
+};
+// ─────────────────────────
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const DEMO = firebaseConfig.apiKey.startsWith("PEGA_");
+const lima = (d = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+const today = () => lima().slice(0, 10);
+const nowTime = () => lima().slice(11, 16);
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(Boolean));
+  return n;
+}
+let toastTimer;
+function toast(msg, kind = "") {
+  const t = $("#toast");
+  t.textContent = msg; t.className = kind; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 5000);
+}
+const fail = e => { console.error(e); toast(e.code ? `No se pudo completar (${e.code}). Revisa tu conexión y Firebase.` : e.message, "error"); };
+
+// ───── Datos: Firebase, o el navegador en modo demostración ─────
+async function demoStore() {
+  const read = c => { try { return JSON.parse(localStorage.getItem(c)) || []; } catch { return []; } };
+  const watchers = new Set();
+  const emit = () => watchers.forEach(f => f());
+  addEventListener("storage", emit); // actualiza otras pestañas
+  const write = (c, v) => { localStorage.setItem(c, JSON.stringify(v)); emit(); };
+  const watch = (c, filter, cb) => {
+    const f = () => cb(read(c).filter(filter), "demo");
+    watchers.add(f); f();
+    return () => watchers.delete(f);
+  };
+  return {
+    uid: async () => "demo",
+    add: async (c, d) => write(c, [...read(c), { ...d, id: crypto.randomUUID(), creado: Date.now() }]),
+    addOrg: async function (c, d) { await this.add(c, d); },
+    watchMine: async (c, mes, cb) => watch(c, r => r.uid === "demo" && r.mes === mes, cb),
+    watchRange: async (c, a, b, cb) => watch(c, r => r.fecha >= a && r.fecha <= b, cb),
+    fetchRange: async (c, a, b) => read(c).filter(r => r.fecha >= a && r.fecha <= b),
+    login: async p => { if (!p) throw new Error("Escribe una contraseña."); },
+    logout: async () => {},
+    update: async (c, id, d) => write(c, read(c).map(r => r.id === id ? { ...r, ...d } : r)),
+    remove: async (c, ids) => write(c, read(c).filter(r => !ids.includes(r.id)))
+  };
+}
+
+async function firebaseStore() {
+  const base = "https://www.gstatic.com/firebasejs/10.12.5/firebase-";
+  const [A, U, D] = await Promise.all([import(base + "app.js"), import(base + "auth.js"), import(base + "database.js")]);
+  // Dos sesiones separadas para que entrar como organizador no cambie la del colaborador.
+  const app = A.initializeApp(firebaseConfig), appOrg = A.initializeApp(firebaseConfig, "organizador");
+  const auth = U.getAuth(app), authOrg = U.getAuth(appOrg);
+  const db = D.getDatabase(app), dbOrg = D.getDatabase(appOrg);
+  D.onValue(D.ref(db, ".info/connected"), s => cloud(s.val() ? "ok" : "offline"));
+  const uid = async () => {
+    await auth.authStateReady();
+    if (!auth.currentUser) await U.signInAnonymously(auth);
+    return auth.currentUser.uid;
+  };
+  // Escucha la nube: cada cambio llega solo, sin recargar.
+  const watch = (q, filter, cb) => D.onValue(q,
+    snap => cb(Object.entries(snap.val() || {}).map(([id, v]) => ({ ...v, id })).filter(filter), navigator.onLine ? "ok" : "offline"),
+    e => { cloud("error"); fail(e); });
+  const addTo = (database, c, d) => D.set(D.push(D.ref(database, c)), { ...d, creado: D.serverTimestamp() });
+  return {
+    uid,
+    add: (c, d) => addTo(db, c, d),
+    addOrg: (c, d) => addTo(dbOrg, c, d),
+    watchMine: async (c, mes, cb) => watch(D.query(D.ref(db, c), D.orderByChild("uid"), D.equalTo(await uid())), r => r.mes === mes, cb),
+    watchRange: async (c, a, b, cb) => watch(D.query(D.ref(dbOrg, c), D.orderByChild("fecha"), D.startAt(a), D.endAt(b)), () => true, cb),
+    fetchRange: async (c, a, b) => {
+      const snap = await D.get(D.query(D.ref(dbOrg, c), D.orderByChild("fecha"), D.startAt(a), D.endAt(b)));
+      return Object.entries(snap.val() || {}).map(([id, v]) => ({ ...v, id }));
+    },
+    login: async p => {
+      await U.setPersistence(authOrg, U.inMemoryPersistence);
+      try { await U.signInWithEmailAndPassword(authOrg, CORREO_ORGANIZADOR, p); }
+      catch (e) { if (/invalid|wrong|not-found/.test(e.code)) throw new Error("Contraseña incorrecta."); throw e; }
+    },
+    logout: () => U.signOut(authOrg),
+    update: (c, id, d) => D.update(D.ref(dbOrg, c + "/" + id), d),
+    remove: (c, ids) => D.update(D.ref(dbOrg, c), Object.fromEntries(ids.map(id => [id, null])))
+  };
+}
+
+let store;
+function cloud(state) {
+  const [text, kind] = { demo: ["☁️ Demo sin nube", "warn"], ok: ["☁️ En la nube", "ok"], saving: ["⏫ Guardando…", "warn"], offline: ["📴 Sin conexión", "warn"], error: ["⚠️ Error de nube", "error"] }[state];
+  Object.assign($("#cloud"), { textContent: text, className: "pill " + kind });
+}
+const ready = (DEMO ? demoStore() : firebaseStore()).then(s => store = s);
+ready.then(() => { if (DEMO) cloud("demo"); }, e => { cloud("error"); fail(e); });
+addEventListener("offline", () => cloud("offline"));
+addEventListener("online", () => cloud(DEMO ? "demo" : "ok"));
+$("#demo").hidden = !DEMO;
+
+// ───── Navegación ─────
+function show(id) {
+  for (const v of ["home", "colab", "login", "org"]) $("#" + v).hidden = v !== id;
+  $("#back").hidden = id === "home";
+  document.body.classList.toggle("panel", id === "org");
+}
+$("#goColab").onclick = () => { show("colab"); watchMine().catch(fail); };
+$("#goOrg").onclick = () => { show("login"); $("#pass").focus(); };
+$("#back").onclick = async () => {
+  show("home"); $("#pass").value = "";
+  stopOrg(); marks = []; justs = []; renderOrg();
+  try { await ready; await store.logout(); } catch (e) { fail(e); }
+};
+$$("[data-tabs] button").forEach(b => b.onclick = () => {
+  [...b.parentNode.children].forEach(o => { o.classList.toggle("on", o === b); $("#" + o.dataset.tab).hidden = o !== b; });
+});
+let mode = "presencial";
+$$("#mode button").forEach(b => b.onclick = () => {
+  mode = b.dataset.v;
+  $$("#mode button").forEach(o => o.classList.toggle("on", o === b));
+});
+
+// El nombre identifica a la persona sin importar mayúsculas, tildes o espacios.
+const clean = n => n.trim().replace(/\s+/g, " ");
+const key = n => clean(n).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").slice(0, 30);
+const initials = n => clean(n).split(" ").slice(0, 2).map(p => p[0]?.toUpperCase() || "").join("");
+const color = n => `hsl(${[...key(n)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 62% 45%)`;
+function greet() {
+  const n = clean($("#worker").value);
+  $("#avatar").textContent = n ? initials(n) : "🙂";
+  $("#avatar").style.background = n ? color(n) : "#ffffff40";
+  $("#hello").textContent = n ? `¡Hola, ${n.split(" ")[0]}!` : "Escribe tu nombre para empezar";
+}
+try { $("#worker").value = localStorage.getItem("nombre") || ""; } catch {}
+$("#worker").oninput = () => { try { localStorage.setItem("nombre", $("#worker").value); } catch {} greet(); renderMine(); };
+greet();
+
+function paintTheme() { $("#theme").textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙"; }
+$("#theme").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("tema", next); } catch {}
+  paintTheme();
+};
+paintTheme();
+function tick() {
+  $("#clock").textContent = nowTime();
+  const [h, m] = nowTime().split(":").map(Number);
+  $("#hHour").setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 24 24)`);
+  $("#hMin").setAttribute("transform", `rotate(${m * 6} 24 24)`);
+  $("#date").textContent = new Date().toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long" });
+}
+tick(); setInterval(tick, 1000);
+$("#month").value = today().slice(0, 7); $("#jDate").value = today(); $("#to").value = today(); $("#from").value = today().slice(0, 8) + "01";
+
+// ───── Colaborador ─────
+let mine = [], myJusts = [];
+function currentWorker() {
+  const nombre = clean($("#worker").value);
+  if (nombre.length < 3) { $("#worker").focus(); throw new Error("Primero escribe tu nombre."); }
+  return { nombre, codigo: key(nombre) };
+}
+let mineStops = [], watching = "";
+async function watchMine() {
+  await ready;
+  const mes = today().slice(0, 7);
+  if (watching === mes) return;
+  watching = mes;
+  try {
+    mineStops.forEach(stop => stop());
+    mineStops = [
+      await store.watchMine("asistencias", mes, (r, state) => { mine = r; cloud(state); renderMine(); }),
+      await store.watchMine("justificaciones", mes, r => { myJusts = r; renderMine(); })
+    ];
+  } catch (e) { watching = ""; throw e; }
+}
+function renderMine() {
+  const code = key($("#worker").value);
+  const todays = mine.filter(r => r.codigo === code && r.fecha === today()).sort((a, b) => a.hora.localeCompare(b.hora));
+  $("#tIn").textContent = todays.find(r => r.tipo === "entrada")?.hora || "—";
+  $("#tOut").textContent = todays.findLast(r => r.tipo === "salida")?.hora || "—";
+  const all = [...mine, ...myJusts].filter(r => !code || r.codigo === code).sort(byDate);
+  $("#history").replaceChildren(...(all.length ? all.map(r => r.tipo ? markItem(r) : justItem(r)) : [el("p", { className: "empty", textContent: "Todavía no hay registros este mes." })]));
+}
+const byDate = (a, b) => (b.fecha + (b.hora || "")).localeCompare(a.fecha + (a.hora || ""));
+const fmt = f => f.split("-").reverse().join("/");
+
+function card(nombre, ...kids) {
+  const face = el("span", { className: "avatar", textContent: initials(nombre) });
+  face.style.background = color(nombre);
+  return el("div", { className: "item" }, face, el("div", { className: "body" }, ...kids.filter(Boolean)));
+}
+function markItem(r, actions) {
+  const info = [r.modalidad, r.declarada && "declaró " + r.declarada, r.editado && "editado"].filter(Boolean).join(" · ");
+  // Avisa si la hora del equipo no coincide con la del servidor.
+  const clockOff = !r.editado && r.creado && Math.abs(new Date(`${r.fecha}T${r.hora}:00-05:00`) - r.creado) > 5 * 60000;
+  return card(r.nombre,
+    el("div", { className: "top" }, el("b", { textContent: r.nombre }), el("span", { className: "tag " + r.tipo, textContent: r.tipo })),
+    el("div", { textContent: `${fmt(r.fecha)} · ${r.hora}` }),
+    el("small", { textContent: info }),
+    r.nota && el("small", { textContent: "💬 " + r.nota }),
+    clockOff && el("small", { textContent: "⚠ Revisar la hora: " + lima(new Date(r.creado)) + " en el servidor" }),
+    r.mapa && el("a", { href: `https://www.google.com/maps?q=${Number(r.lat)},${Number(r.lng)}`, target: "_blank", rel: "noopener", textContent: `📍 Ver ubicación (±${Math.round(r.precision)} m)` }),
+    actions);
+}
+function justItem(j, actions) {
+  return card(j.nombre,
+    el("div", { className: "top" }, el("b", { textContent: j.nombre }), el("span", { className: "tag " + j.estado, textContent: j.estado })),
+    el("div", { textContent: `${fmt(j.fecha)} · ${j.motivo}` }),
+    el("small", { textContent: j.detalle }),
+    j.respuesta && el("small", { textContent: "Respuesta: " + j.respuesta }),
+    actions);
+}
+
+function position() {
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(new Error("Este navegador no permite obtener la ubicación."));
+    navigator.geolocation.getCurrentPosition(ok, e => no(new Error({ 1: "Activa el permiso de ubicación para marcar.", 2: "No se pudo determinar tu ubicación.", 3: "La ubicación tardó demasiado. Intenta otra vez." }[e.code])), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+$$("[data-mark]").forEach(btn => btn.onclick = async () => {
+  const tipo = btn.dataset.mark;
+  try {
+    const w = currentWorker();
+    if (!navigator.onLine) throw new Error("No tienes internet. Conéctate para marcar.");
+    await watchMine();
+    if (mine.some(r => r.codigo === w.codigo && r.fecha === today() && r.tipo === tipo) &&
+        !await ask("¿Marcar otra vez?", [el("p", { textContent: `Ya registraste una ${tipo} hoy.` })], "Sí, marcar")) return;
+    $$("[data-mark]").forEach(b => b.disabled = true);
+    toast("Obteniendo tu ubicación…");
+    const [p] = await Promise.all([position(), ready]);
+    const { latitude: lat, longitude: lng, accuracy } = p.coords;
+    const fecha = today(), hora = nowTime();
+    await store.add("asistencias", { uid: await store.uid(), codigo: w.codigo, nombre: w.nombre, tipo, modalidad: mode, fecha, mes: fecha.slice(0, 7), hora, declarada: $("#declared").value, nota: $("#note").value.trim(), lat, lng, precision: accuracy, mapa: true });
+    $("#declared").value = $("#note").value = "";
+    toast(`✅ ${tipo === "entrada" ? "Entrada" : "Salida"} registrada a las ${hora}`, "ok");
+  } catch (e) { fail(e); }
+  finally { $$("[data-mark]").forEach(b => b.disabled = false); }
+});
+
+$("#cJust").onsubmit = async ev => {
+  ev.preventDefault();
+  const btn = ev.target.querySelector("button");
+  try {
+    const w = currentWorker(), detalle = $("#jText").value.trim(), fecha = $("#jDate").value;
+    if (!detalle) throw new Error("Explica qué pasó.");
+    btn.disabled = true;
+    await ready;
+    await store.add("justificaciones", { uid: await store.uid(), codigo: w.codigo, nombre: w.nombre, fecha, mes: fecha.slice(0, 7), motivo: $("#jType").value, detalle, estado: "pendiente", respuesta: "" });
+    $("#jText").value = "";
+    toast("✅ Justificación enviada", "ok");
+  } catch (e) { fail(e); }
+  finally { btn.disabled = false; }
+};
+
+// ───── Organizador ─────
+let marks = [], justs = [], shown = { from: "", to: "" };
+function ask(title, body, okText = "Guardar") {
+  const d = $("#dlg");
+  $("#dTitle").textContent = title; $("#dBody").replaceChildren(...body); $("#dOk").textContent = okText;
+  d.returnValue = "";
+  d.showModal();
+  return new Promise(res => d.addEventListener("close", () => res(d.returnValue === "yes"), { once: true }));
+}
+function field(label, value, type = "text", opts) {
+  const input = opts ? el("select", {}, ...opts.map(([v, t]) => new Option(t, v))) : el(type === "textarea" ? "textarea" : "input", type === "textarea" ? { maxLength: 500 } : { type, maxLength: 300 });
+  input.value = value;
+  return { input, nodes: [el("label", { textContent: label }), input] };
+}
+
+$("#login").onsubmit = async ev => {
+  ev.preventDefault();
+  const btn = ev.target.querySelector("button");
+  btn.disabled = true;
+  try { await ready; await store.login($("#pass").value.trim()); $("#pass").value = ""; $("#toast").hidden = true; show("org"); await loadOrg(); }
+  catch (e) { fail(e); }
+  finally { btn.disabled = false; }
+};
+let orgStops = [], allMarks = [], allJusts = [], generation = 0;
+function stopOrg() {
+  generation++;
+  orgStops.forEach(stop => stop()); orgStops = [];
+  allMarks = []; allJusts = [];
+  $("#who").replaceChildren(new Option("Todos", ""));
+  $("#updated").textContent = "sin datos";
+}
+function applyFilter() {
+  const who = $("#who").value;
+  const names = new Map([...allMarks, ...allJusts].map(r => [r.codigo, r.nombre]));
+  if (who && !names.has(who)) names.set(who, $("#who").selectedOptions[0].text);
+  $("#who").replaceChildren(new Option("Todos", ""), ...[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => new Option(n, k)));
+  $("#who").value = who;
+  const pick = list => list.filter(r => !who || r.codigo === who).sort(byDate);
+  marks = pick(allMarks); justs = pick(allJusts);
+  renderOrg();
+}
+async function loadOrg() {
+  const from = $("#from").value, to = $("#to").value;
+  if (!from || !to || from > to) throw new Error("Revisa las fechas.");
+  const who = $("#who").value, label = $("#who").selectedOptions[0]?.text;
+  stopOrg();
+  const mineGen = generation;
+  if (who) { $("#who").add(new Option(label, who)); $("#who").value = who; }
+  shown = { from, to };
+  renderOrg();
+  const received = (state) => { cloud(state); $("#updated").textContent = "actualizado " + nowTime(); applyFilter(); };
+  for (const [col, set] of [["asistencias", r => allMarks = r], ["justificaciones", r => allJusts = r]]) {
+    const stop = await store.watchRange(col, from, to, (r, state) => { if (mineGen === generation) { set(r); received(state); } });
+    if (mineGen !== generation) return stop();
+    orgStops.push(stop);
+  }
+}
+$("#load").onclick = () => loadOrg().catch(fail);
+$("#who").onchange = applyFilter;
+
+function actions(...list) {
+  return el("div", { className: "acts" }, ...list.map(([text, fn, cls = ""]) => el("button", { className: "small " + cls, textContent: text, onclick: () => fn().catch(fail) })));
+}
+function renderOrg() {
+  $("#nMarks").textContent = marks.length;
+  const now = marks.filter(r => r.fecha === today()).sort((a, b) => a.hora.localeCompare(b.hora));
+  const last = new Map(now.map(r => [r.codigo, r.tipo]));
+  const entries = now.filter(r => r.tipo === "entrada");
+  $("#nHere").textContent = [...last.values()].filter(t => t === "entrada").length;
+  $("#nIn").textContent = new Set(entries.map(r => r.codigo)).size;
+  $("#nRemote").textContent = new Set(entries.filter(r => r.modalidad === "remoto").map(r => r.codigo)).size;
+  $("#nPend").textContent = justs.filter(j => j.estado === "pendiente").length;
+  const empty = () => [el("p", { className: "empty", textContent: "No hay registros en estas fechas." })];
+  $("#marks").replaceChildren(...(marks.length ? marks.map(r => markItem(r, actions(["✏️ Editar", () => editMark(r)], ["🗑 Borrar", () => erase("asistencias", [r.id], "esta marcación")]))) : empty()));
+  $("#justs").replaceChildren(...(justs.length ? justs.map(j => justItem(j, actions(["✔ Aprobar", () => resolve(j, "aprobada")], ["✖ Rechazar", () => resolve(j, "rechazada")], ["🗑 Borrar", () => erase("justificaciones", [j.id], "esta justificación")]))) : empty()));
+  $("#wipe").hidden = !marks.length;
+}
+async function editMark(r) {
+  const f = {
+    fecha: field("Fecha", r.fecha, "date"), hora: field("Hora", r.hora, "time"),
+    tipo: field("Tipo", r.tipo, "", [["entrada", "Entrada"], ["salida", "Salida"]]),
+    modalidad: field("Modalidad", r.modalidad, "", [["presencial", "Presencial"], ["remoto", "Remoto"]]),
+    nota: field("Comentario", r.nota || "")
+  };
+  if (!await ask("Editar: " + r.nombre, Object.values(f).flatMap(x => x.nodes))) return;
+  const d = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.input.value]));
+  if (!d.fecha || !d.hora) throw new Error("Fecha y hora son obligatorias.");
+  await store.update("asistencias", r.id, { ...d, mes: d.fecha.slice(0, 7), editado: true });
+  toast("Cambios guardados", "ok");
+}
+async function resolve(j, estado) {
+  const f = field("Comentario para el trabajador (opcional)", j.respuesta || "", "textarea");
+  if (!await ask(estado === "aprobada" ? "Aprobar justificación" : "Rechazar justificación", f.nodes, "Confirmar")) return;
+  await store.update("justificaciones", j.id, { estado, respuesta: f.input.value.trim() });
+}
+$("#addJust").onclick = async () => {
+  const f = {
+    nombre: field("Nombre del trabajador", $("#who").value ? $("#who").selectedOptions[0].text : ""),
+    fecha: field("Fecha", today(), "date"),
+    motivo: field("Motivo", "Permiso", "", ["Tardanza", "Falta", "Salida temprana", "Permiso", "Olvidé marcar", "Otro"].map(x => [x, x])),
+    detalle: field("Detalle", "", "textarea")
+  };
+  if (!await ask("Justificar por un trabajador", Object.values(f).flatMap(x => x.nodes))) return;
+  try {
+    const d = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.input.value.trim()]));
+    if (!d.nombre || !d.fecha || !d.detalle) throw new Error("Completa el nombre, la fecha y el detalle.");
+    const nombre = clean(d.nombre).slice(0, 60);
+    await store.addOrg("justificaciones", { ...d, nombre, codigo: key(nombre), uid: "organizador", mes: d.fecha.slice(0, 7), estado: "aprobada", respuesta: "" });
+    toast("Justificación registrada", "ok");
+  } catch (e) { fail(e); }
+};
+async function erase(col, ids, what) {
+  if (!await ask("¿Borrar " + what + "?", [el("p", { textContent: "No se podrá recuperar." })], "Sí, borrar")) return;
+  await store.remove(col, ids);
+  toast("Borrado", "ok");
+}
+$("#wipe").onclick = () => erase("asistencias", marks.map(r => r.id), `las ${marks.length} marcaciones mostradas (descarga el PDF antes)`).catch(fail);
+
+function makePdf(marks, justs, from, to) {
+    if (!window.jspdf) throw new Error("No se cargó el generador de PDF. Revisa tu conexión.");
+    if (!marks.length && !justs.length) throw new Error("No hay registros para descargar.");
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
+    const style = { styles: { fontSize: 9 }, headStyles: { fillColor: [36, 87, 214] } };
+    doc.setFontSize(16); doc.text("Reporte de asistencia", 14, 15);
+    doc.setFontSize(10); doc.text(`Del ${fmt(from)} al ${fmt(to)} · generado ${lima()}`, 14, 22);
+    doc.autoTable({ ...style, startY: 27, head: [["Fecha", "Hora", "Trabajador", "Tipo", "Modalidad", "Declarada", "Comentario", "Ubicación"]],
+      body: [...marks].reverse().map(r => [fmt(r.fecha), r.hora + (r.editado ? " *" : ""), r.nombre, r.tipo, r.modalidad, r.declarada || "", r.nota || "", r.mapa ? `${(+r.lat).toFixed(5)}, ${(+r.lng).toFixed(5)}` : ""]) });
+    if (justs.length) doc.autoTable({ ...style, startY: doc.lastAutoTable.finalY + 10, head: [["Fecha", "Trabajador", "Motivo", "Detalle", "Estado", "Respuesta"]],
+      body: [...justs].reverse().map(j => [fmt(j.fecha), j.nombre, j.motivo, j.detalle, j.estado, j.respuesta || ""]) });
+    if (marks.some(r => r.editado)) doc.text("* Editado por el organizador", 14, doc.lastAutoTable.finalY + 7);
+    doc.save(`asistencia_${from}_${to}.pdf`);
+}
+$("#pdf").onclick = () => { try { makePdf(marks, justs, shown.from, shown.to); } catch (e) { fail(e); } };
+
+$("#wipeMonth").onclick = async () => {
+  const btn = $("#wipeMonth"), month = $("#month").value;
+  try {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Elige un mes (AAAA-MM).");
+    if (!navigator.onLine) throw new Error("No tienes internet.");
+    btn.disabled = true;
+    const from = month + "-01", to = month + "-31";
+    const [m, j] = await Promise.all([store.fetchRange("asistencias", from, to), store.fetchRange("justificaciones", from, to)]);
+    if (!m.length && !j.length) throw new Error("Ese mes no tiene registros.");
+    const backup = el("input", { type: "checkbox", checked: true });
+    backup.style.cssText = "width:auto;min-height:0;margin-right:8px";
+    const name = new Date(from + "T12:00:00").toLocaleDateString("es-PE", { month: "long", year: "numeric" });
+    if (!await ask(`¿Borrar ${name}?`, [
+      el("p", { textContent: `Se borrarán ${m.length} marcaciones y ${j.length} justificaciones de todos. No se podrá recuperar.` }),
+      el("label", {}, backup, "Descargar antes un PDF de respaldo")
+    ], "Sí, borrar")) return;
+    if (backup.checked) makePdf(m.sort(byDate), j.sort(byDate), from, `${month}-${new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate()}`);
+    await store.remove("asistencias", m.map(r => r.id));
+    await store.remove("justificaciones", j.map(r => r.id));
+    toast(`Se borró ${name}`, "ok");
+  } catch (e) { fail(e); }
+  finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>
